@@ -10,29 +10,25 @@ import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.text.Text
 import net.minecraft.util.Identifier
 import net.minecraft.util.Pair
+import org.MrurBo.smcPackwizvalidate.common.Common
+import org.slf4j.LoggerFactory
 import java.nio.file.Files
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
-object SmcPackwizvalidate : ModInitializer {
-    val channel: Identifier = Identifier("smc", "packwiz_hash_check")
+class  SmcPackwizvalidate : ModInitializer {
+    private val logger = LoggerFactory.getLogger("smc-packwizvalidate")
+
+
     private val pendingPlayers : MutableMap<UUID, Int> = kotlin.collections.mutableMapOf<UUID, Int>()
-    private const val timeoutTicks = 200
+    private val timeoutTicks = 200
 
     override fun onInitialize() {
+        logger.info("Initializing smc-packwizvalidate")
         registerServerNetworking()
     }
 
-    fun readPackwizHashes(): Pair<String, String>? {
-        val path = FabricLoader.getInstance().gameDir.resolve("packwiz.json")
-        if (!Files.exists(path)) return null
-        val reader =Files.newBufferedReader(path)
-        val json = JsonParser.parseReader(reader).asJsonObject
-        val packFileHash = json.getAsJsonObject("packFileHash").get("value").asString
-        val indexFileHash = json.getAsJsonObject("indexFileHash").get("value").asString
 
-        return Pair(packFileHash, indexFileHash)
-    }
 
     private fun noPackwizFileKickText(): Text {
         return Text.literal("This server requires the modpack.\nDownload it from https://github.com/MrurBo/school-modpack/releases")
@@ -43,23 +39,29 @@ object SmcPackwizvalidate : ModInitializer {
     }
 
     private fun registerServerNetworking() {
-        val serverHashes = readPackwizHashes() ?: return
+        val serverHashes = Common.readPackwizHashes() ?: return
+
+        logger.info("Registering packwiz validation networking on channel {}", Common.channel)
 
         ServerPlayConnectionEvents.JOIN.register { handler, _, server ->
             val player = handler.player
 
             server.execute {
-                if (!ServerPlayNetworking.canSend(player, channel)) {
+                logger.info("Checking packwiz validation for {}", player.gameProfile.name)
+
+                if (!ServerPlayNetworking.canSend(player, Common.channel)) {
+                    logger.warn("{} cannot send on channel {}, disconnecting", player.gameProfile.name, Common.channel)
                     player.networkHandler.disconnect(noPackwizFileKickText())
                     return@execute
                 }
 
                 pendingPlayers[player.uuid] = timeoutTicks
-                ServerPlayNetworking.send(player, channel, PacketByteBufs.empty())
+                logger.info("Sending packwiz hash check to {}", player.gameProfile.name)
+                ServerPlayNetworking.send(player, Common.channel, PacketByteBufs.empty())
             }
         }
 
-        ServerPlayNetworking.registerGlobalReceiver(channel) { server, player, _, buf, _ ->
+        ServerPlayNetworking.registerGlobalReceiver(Common.channel) { server, player, _, buf, _ ->
             val sentFile = buf.readBoolean()
 
             val clientHashes = if (sentFile) {
@@ -72,12 +74,16 @@ object SmcPackwizvalidate : ModInitializer {
                 pendingPlayers.remove(player.uuid)
 
                 if (clientHashes == null) {
+                    logger.warn("{} did not send packwiz hashes, disconnecting", player.gameProfile.name)
                     player.networkHandler.disconnect(noPackwizFileKickText())
                     return@execute
                 }
 
                 if (clientHashes.left != serverHashes.left || clientHashes.right != serverHashes.right) {
+                    logger.warn("{} has mismatched packwiz hashes, disconnecting", player.gameProfile.name)
                     player.networkHandler.disconnect(mismatchedPackwizKickText())
+                } else {
+                    logger.info("{} passed packwiz validation", player.gameProfile.name)
                 }
             }
         }
@@ -88,6 +94,7 @@ object SmcPackwizvalidate : ModInitializer {
                 val remaining = entry.value - 1
 
                 if (remaining <= 0) {
+                    logger.warn("{} timed out during packwiz validation, disconnecting", player.gameProfile.name)
                     player.networkHandler.disconnect(noPackwizFileKickText())
                     true
                 } else {
