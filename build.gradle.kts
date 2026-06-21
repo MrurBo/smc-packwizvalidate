@@ -2,8 +2,8 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
-    kotlin("jvm") version "2.4.0"
-    id("fabric-loom") version "1.17-SNAPSHOT"
+    id("org.jetbrains.kotlin.jvm") version "2.4.0"
+    id("fabric-loom") version "1.10.1"
     id("maven-publish")
 }
 
@@ -24,12 +24,9 @@ java {
 }
 
 loom {
-    splitEnvironmentSourceSets()
-
     mods {
         register("smc-packwizvalidate") {
             sourceSet("main")
-            sourceSet("client")
         }
     }
 }
@@ -54,18 +51,18 @@ dependencies {
 }
 
 tasks.processResources {
-    inputs.property("version", project.version)
-    inputs.property("minecraft_version", project.property("minecraft_version"))
-    inputs.property("loader_version", project.property("loader_version"))
+    val properties = mapOf(
+        "version" to project.version.toString(),
+        "minecraft_version" to project.property("minecraft_version").toString(),
+        "loader_version" to project.property("loader_version").toString(),
+        "kotlin_loader_version" to project.property("kotlin_loader_version").toString()
+    )
+
+    inputs.properties(properties)
     filteringCharset = "UTF-8"
 
     filesMatching("fabric.mod.json") {
-        expand(
-            "version" to project.version,
-            "minecraft_version" to project.property("minecraft_version"),
-            "loader_version" to project.property("loader_version"),
-            "kotlin_loader_version" to project.property("kotlin_loader_version")
-        )
+        expand(properties)
     }
 }
 

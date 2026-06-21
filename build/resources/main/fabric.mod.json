@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "smc-packwizvalidate",
+  "version": "1.0-SNAPSHOT",
+  "name": "smc-packwizvalidate",
+  "description": "",
+  "authors": [],
+  "contact": {},
+  "license": "All-Rights-Reserved",
+  "icon": "assets/smc-packwizvalidate/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "client": [
+      "org.MrurBo.smcPackwizvalidate.client.SmcPackwizvalidateClient"
+    ],
+    "main": [
+      "org.MrurBo.smcPackwizvalidate.SmcPackwizvalidate"
+    ]
+  },
+  "mixins": [
+    "smc-packwizvalidate.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "fabric-language-kotlin": ">=1.13.12+kotlin.2.4.0",
+    "fabric-api": "*",
+    "minecraft": "1.20.1"
+  }
+}

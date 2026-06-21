@@ -10,6 +10,9 @@
   "icon": "assets/smc-packwizvalidate/icon.png",
   "environment": "*",
   "entrypoints": {
+    "client": [
+      "org.MrurBo.smcPackwizvalidate.client.SmcPackwizvalidateClient"
+    ],
     "main": [
       "org.MrurBo.smcPackwizvalidate.SmcPackwizvalidate"
     ]

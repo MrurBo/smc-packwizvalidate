@@ -1,0 +1,26 @@
+
+.gradle/
+build/
+out/
+
+run/
+remappedSrc/
+
+.idea/
+
+.kotlin/
+
+# Java/Kotlin build outputs
+*.class
+*.jar
+*.war
+*.ear
+
+*.log
+logs/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+!gradle/wrapper/gradle-wrapper.jar
