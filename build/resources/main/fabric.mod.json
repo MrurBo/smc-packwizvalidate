@@ -11,10 +11,16 @@
   "environment": "*",
   "entrypoints": {
     "client": [
-      "org.MrurBo.smcPackwizvalidate.client.SmcPackwizvalidateClient"
+      {
+        "adapter": "kotlin",
+        "value": "org.MrurBo.smcPackwizvalidate.client.SmcPackwizvalidateClient"
+      }
     ],
     "main": [
-      "org.MrurBo.smcPackwizvalidate.SmcPackwizvalidate"
+      {
+        "adapter": "kotlin",
+        "value": "org.MrurBo.smcPackwizvalidate.SmcPackwizvalidate"
+      }
     ]
   },
   "mixins": [
