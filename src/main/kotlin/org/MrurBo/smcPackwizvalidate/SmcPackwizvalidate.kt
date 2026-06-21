@@ -16,19 +16,18 @@ import java.nio.file.Files
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
-class  SmcPackwizvalidate : ModInitializer {
+class SmcPackwizvalidate : ModInitializer {
     private val logger = LoggerFactory.getLogger("smc-packwizvalidate")
 
-
-    private val pendingPlayers : MutableMap<UUID, Int> = kotlin.collections.mutableMapOf<UUID, Int>()
+    private val pendingPlayers: MutableMap<UUID, Int> = kotlin.collections.mutableMapOf<UUID, Int>()
     private val timeoutTicks = 200
+
+    private val kicksNextTick: MutableMap<UUID, Text> = kotlin.collections.mutableMapOf<UUID, Text>()
 
     override fun onInitialize() {
         logger.info("Initializing smc-packwizvalidate")
         registerServerNetworking()
     }
-
-
 
     private fun noPackwizFileKickText(): Text {
         return Text.literal("This server requires the modpack.\nDownload it from https://github.com/MrurBo/school-modpack/releases")
@@ -51,7 +50,7 @@ class  SmcPackwizvalidate : ModInitializer {
 
                 if (!ServerPlayNetworking.canSend(player, Common.channel)) {
                     logger.warn("{} cannot send on channel {}, disconnecting", player.gameProfile.name, Common.channel)
-                    player.networkHandler.disconnect(noPackwizFileKickText())
+                    kicksNextTick[player.uuid] = noPackwizFileKickText()
                     return@execute
                 }
 
@@ -75,13 +74,13 @@ class  SmcPackwizvalidate : ModInitializer {
 
                 if (clientHashes == null) {
                     logger.warn("{} did not send packwiz hashes, disconnecting", player.gameProfile.name)
-                    player.networkHandler.disconnect(noPackwizFileKickText())
+                    kicksNextTick[player.uuid] = noPackwizFileKickText()
                     return@execute
                 }
 
                 if (clientHashes.left != serverHashes.left || clientHashes.right != serverHashes.right) {
                     logger.warn("{} has mismatched packwiz hashes, disconnecting", player.gameProfile.name)
-                    player.networkHandler.disconnect(mismatchedPackwizKickText())
+                    kicksNextTick[player.uuid] = mismatchedPackwizKickText()
                 } else {
                     logger.info("{} passed packwiz validation", player.gameProfile.name)
                 }
@@ -89,13 +88,19 @@ class  SmcPackwizvalidate : ModInitializer {
         }
 
         ServerTickEvents.END_SERVER_TICK.register { server ->
+            kicksNextTick.entries.removeIf { entry ->
+                val player = server.playerManager.getPlayer(entry.key) ?: return@removeIf true
+                player.networkHandler.disconnect(entry.value)
+                true
+            }
+
             pendingPlayers.entries.removeIf { entry ->
                 val player = server.playerManager.getPlayer(entry.key) ?: return@removeIf true
                 val remaining = entry.value - 1
 
                 if (remaining <= 0) {
                     logger.warn("{} timed out during packwiz validation, disconnecting", player.gameProfile.name)
-                    player.networkHandler.disconnect(noPackwizFileKickText())
+                    kicksNextTick[player.uuid] = noPackwizFileKickText()
                     true
                 } else {
                     entry.setValue(remaining)
